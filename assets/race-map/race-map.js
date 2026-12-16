@@ -223,7 +223,9 @@
       var h = '#/';
       if (v.level === 'region') h += chain(v.id).join('/');
       if (v.level === 'street') h += chain(v.region).concat(v.trail).join('/');
-      try { history.replaceState(null, '', h === '#/' ? location.pathname + location.search : h); } catch (e) {}
+      // pushState so the browser's back and forward buttons step through map levels
+      var url = h === '#/' ? location.pathname + location.search : h;
+      try { if (url !== location.pathname + location.search + location.hash) history[opts && opts.replace ? 'replaceState' : 'pushState'](null, '', url); } catch (e) {}
     }
     return render().then(function () { if (opts && opts.focus) focusRace(opts.focus); });
   }
@@ -266,6 +268,7 @@
     root.querySelectorAll('.rm-lang button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang); });
     root.setAttribute('lang', lang === 'zh' ? 'zh-Hans' : 'en');
     $('.rm-search').placeholder = u('search');
+    $('.rm-search').setAttribute('aria-label', u('search'));
     $('.rm-intro').textContent = root.getAttribute('data-intro-' + lang) || u('intro');
     renderSummary(); renderChips(); renderCards();
     if (listOnly && view.level !== 'street') { return drawMap(); }
@@ -279,7 +282,7 @@
   function renderSummary() {
     var years = RACES.map(function (r) { return r.date.slice(0, 4); }).sort();
     var cs = {}; RACES.forEach(function (r) { cs[r.country] = 1; });
-    $('.rm-summary').textContent = u('summary', { n: RACES.length, c: Object.keys(cs).length, y: years.length ? years[0] + '–' + years[years.length - 1] : '' });
+    $('.rm-summary').textContent = u('summary', { n: RACES.length, c: Object.keys(cs).length, y: !years.length ? '' : years[0] === years[years.length - 1] ? String(years[0]) : years[0] + '–' + years[years.length - 1] });
   }
 
   function regionName(id) { return loc(REG[id].name); }
@@ -397,7 +400,7 @@
   function renderCards() {
     var list = filtered(), scoped = list.filter(function (r) { return inScope(r, view); });
     scoped.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
-    $('.rm-count').textContent = u('count', { n: scoped.length });
+    $('.rm-count').textContent = nRaces(scoped.length);
     var box = $('.rm-cards'); box.innerHTML = '';
     if (!scoped.length) { box.innerHTML = '<p class="rm-empty">' + u('none') + '</p>'; }
     scoped.forEach(function (r) {
